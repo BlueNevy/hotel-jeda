@@ -1,0 +1,6 @@
+hotel.db
+hotel.db-journal
+hotel.db-wal
+hotel.db-shm
+credentials.json
+vendor/
