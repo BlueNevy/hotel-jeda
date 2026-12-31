@@ -16,6 +16,7 @@ foreach ($pemesanan_acc as $p) {
     $start = new DateTime($p['check_in']);
     $end = new DateTime($p['check_out']);
     $end->modify('+1 day');
+
     foreach (new DatePeriod($start, new DateInterval('P1D'), $end) as $dt) {
         $kalender_data[$dt->format('Y-m-d')][] = $p['nama_pemesan'];
     }
@@ -44,31 +45,28 @@ for ($lt = 1; $lt <= 5; $lt++) {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Hotel Jeda</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/style.css">
-    <style>
-        .calendar-nav { display: flex; align-items: center; gap: 15px; margin-bottom: 10px; flex-wrap: wrap; }
-        .calendar-nav button { background: #0284c7; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-        .calendar-nav select { padding: 8px 14px; font-size: 15px; border-radius: 8px; border: 2px solid #38bdf8; font-weight: bold; background: white; color: #0f172a; }
-        .calendar-nav label { font-weight: bold; color: #0284c7; }
-    </style>
 </head>
 <body>
-<div class="sidebar">
-    <h2>Hotel Jeda</h2>
-    <a href="#" onclick="bukaMenu('dashboard')" id="nav-dashboard" class="active">Dashboard</a>
-    <a href="#" onclick="bukaMenu('kamar')" id="nav-kamar">Kamar</a>
-    <a href="#" onclick="bukaMenu('laporan')" id="nav-laporan">Laporan Pemesanan</a>
-    <a href="#" onclick="bukaMenu('konfirmasi')" id="nav-konfirmasi">Konfirmasi</a>
-    <a href="logout.php" class="logout-btn">Logout</a>
-</div>
-<div class="main-content">
-    <?php if (isset($_SESSION['flash'])): ?>
-        <div class="alert alert-<?= $_SESSION['flash']['type'] ?>"><?= $_SESSION['flash']['msg'] ?></div>
-        <?php unset($_SESSION['flash']); ?>
-    <?php endif; ?>
+    <aside class="sidebar">
+        <h2>Hotel Jeda</h2>
+        <a href="#dashboard" onclick="bukaMenu('dashboard')" id="nav-dashboard" class="active">Dashboard</a>
+        <a href="#kamar" onclick="bukaMenu('kamar')" id="nav-kamar">Kamar</a>
+        <a href="#laporan" onclick="bukaMenu('laporan')" id="nav-laporan">Laporan Pemesanan</a>
+        <a href="#konfirmasi" onclick="bukaMenu('konfirmasi')" id="nav-konfirmasi">Konfirmasi</a>
+        <a href="logout.php" class="logout-btn">Logout</a>
+    </aside>
+    <main class="main-content">
+        <?php if (isset($_SESSION['flash'])): ?>
+            <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type'], ENT_QUOTES, 'UTF-8') ?>">
+                <?= htmlspecialchars($_SESSION['flash']['msg'], ENT_QUOTES, 'UTF-8') ?>
+            </div>
+            <?php unset($_SESSION['flash']); ?>
+        <?php endif; ?>
 
-    <!-- DASHBOARD -->
     <div id="section-dashboard" class="card">
         <h2 class="section-title">Dashboard</h2>
         <div class="summary-boxes">
@@ -77,40 +75,28 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <div class="box"><h3><?= $kamar_kosong ?></h3><p>Kamar Kosong</p></div>
             <div class="box"><h3><?= $total_kamar ?></h3><p>Total Kamar</p></div>
         </div>
-
         <div class="calendar-nav">
             <label for="pilihBulan">Pilih Bulan:</label>
             <select id="pilihBulan" onchange="pilihBulanTahun()">
-                <option value="0">Januari</option>
-                <option value="1">Februari</option>
-                <option value="2">Maret</option>
-                <option value="3">April</option>
-                <option value="4">Mei</option>
-                <option value="5">Juni</option>
-                <option value="6">Juli</option>
-                <option value="7">Agustus</option>
-                <option value="8">September</option>
-                <option value="9">Oktober</option>
-                <option value="10">November</option>
-                <option value="11">Desember</option>
+                <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
             </select>
-
             <label for="pilihTahun">Tahun:</label>
             <select id="pilihTahun" onchange="pilihBulanTahun()"></select>
         </div>
-
-        <p style="font-size:13px;color:#64748b;margin-bottom:10px;">*Merah = Terisi, Hijau = Kosong</p>
+        <p class="calendar-legend">*Merah = Terisi, Hijau = Kosong</p>
         <div class="calendar-grid" id="calendar" data-kalender='<?= json_encode($kalender_data) ?>'></div>
     </div>
 
-    <!-- KAMAR -->
     <div id="section-kamar" class="card" style="display:none;">
         <h2 class="section-title">Manajemen Kamar (100 Kamar)</h2>
         <form method="GET" class="filter-tanggal-box">
             <label for="tanggal">Filter Tanggal Ketersediaan:</label>
             <input type="date" id="tanggal" name="tanggal" value="<?= $filter_tgl ?>">
             <button type="submit">Tampilkan</button>
-            <span style="font-size:13px;color:#475569;">Menampilkan status kamar pada tanggal: <strong><?= $filter_tgl ?></strong></span>
+            <span class="filter-date-info">Menampilkan status kamar pada tanggal: <strong><?= htmlspecialchars($filter_tgl) ?></strong></span>
         </form>
         <div class="filter-lantai">
             <label>Pilih Lantai:</label>
@@ -127,7 +113,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <div class="kamar-grid">
                 <?php foreach ($kamars as $k): ?>
                 <div class="kamar-card">
-                    <img src="<?= htmlspecialchars($k['foto_url']) ?>" alt="Kamar">
+                    <img src="<?= htmlspecialchars($k['foto_url']) ?>" alt="Kamar <?= htmlspecialchars($k['nomor_kamar']) ?>">
                     <h4>Kamar <?= $k['nomor_kamar'] ?></h4>
                     <p><strong><?= $k['tipe_kamar'] ?></strong></p>
                     <p>Rp <?= number_format($k['harga']) ?>/malam</p>
@@ -153,9 +139,9 @@ for ($lt = 1; $lt <= 5; $lt++) {
         <?php endforeach; ?>
     </div>
 
-    <!-- LAPORAN -->
     <div id="section-laporan" class="card" style="display:none;">
         <h2 class="section-title">Laporan Pemesanan</h2>
+        <div class="table-responsive">
         <table class="table">
             <thead>
                 <tr><th>Nama</th><th>No KTP</th><th>No HP</th><th>Kamar</th><th>Check In</th><th>Check Out</th><th>Jml Orang</th><th>Total</th><th>Metode</th><th>Status</th></tr>
@@ -193,11 +179,12 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     </div>
 
-    <!-- KONFIRMASI -->
     <div id="section-konfirmasi" class="card" style="display:none;">
         <h2 class="section-title">Konfirmasi Pemesanan (Menunggu ACC)</h2>
+        <div class="table-responsive">
         <table class="table">
             <thead><tr><th>Nama Pemesan</th><th>Kamar</th><th>Tanggal</th><th>Total</th><th>Metode</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -209,21 +196,23 @@ for ($lt = 1; $lt <= 5; $lt++) {
                     <td>Rp <?= number_format($k['total_bayar'] ?? 0) ?></td>
                     <td><?= $k['metode_pembayaran'] ?></td>
                     <td>Menunggu Konfirmasi</td>
-                    <td style="display:flex;gap:5px;">
+                    <td class="action-cell">
                         <form method="POST" action="proses_admin.php?aksi=acc&id=<?= $k['id'] ?>">
                             <button type="submit" class="btn-acc">ACC</button>
                         </form>
                         <form method="POST" action="proses_admin.php?aksi=tolak&id=<?= $k['id'] ?>">
-                            <button type="submit" style="background:#ef4444;color:white;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">Tolak</button>
+                            <button type="submit" class="btn-reject">Tolak</button>
                         </form>
                     </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     </div>
-</div>
+</main>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 function bukaMenu(menu) {
     ['dashboard','kamar','laporan','konfirmasi'].forEach(m => {
@@ -239,7 +228,6 @@ function tampilkanLantai() {
     document.getElementById('lt-' + lantai).style.display = 'block';
 }
 
-// === KALENDER DENGAN DROPDOWN BULAN & TAHUN ===
 const calendarEl = document.getElementById('calendar');
 const kalenderData = JSON.parse(calendarEl.getAttribute('data-kalender'));
 const pilihBulan = document.getElementById('pilihBulan');
@@ -250,7 +238,6 @@ let currentDate = new Date();
 let currentYear = currentDate.getFullYear();
 let currentMonth = currentDate.getMonth();
 
-// Isi dropdown tahun
 for (let y = currentYear - 2; y <= currentYear + 5; y++) {
     const opt = document.createElement('option');
     opt.value = y;
@@ -265,12 +252,10 @@ function pilihBulanTahun() {
     currentYear = parseInt(pilihTahun.value);
     renderKalender();
 }
-
 function renderKalender() {
     calendarEl.innerHTML = '';
     const firstDay = new Date(currentYear, currentMonth, 1).getDay();
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-
     dayNames.forEach(day => {
         const header = document.createElement('div');
         header.className = 'cal-header';
@@ -290,9 +275,7 @@ function renderKalender() {
         calendarEl.appendChild(dayDiv);
     }
 }
-
 renderKalender();
-
 const urlParams = new URLSearchParams(window.location.search);
 if (urlParams.has('tanggal')) bukaMenu('kamar');
 </script>

@@ -12,16 +12,26 @@ try {
     die('Database error: ' . $e->getMessage());
 }
 
-function cek_login($role = null) {
-    if (!isset($_SESSION['user_id'])) { header('Location: index.php'); exit; }
-    if ($role && $_SESSION['role'] !== $role) { header('Location: index.php'); exit; }
+function cek_login($role = null)
+{
+    if (!isset($_SESSION['user_id'])) {
+        header('Location: index.php');
+        exit;
+    }
+
+    if ($role && $_SESSION['role'] !== $role) {
+        header('Location: index.php');
+        exit;
+    }
 }
 
-function generate_nomor_tagihan() {
+function generate_nomor_tagihan()
+{
     return (string) rand(8000000000, 9999999999);
 }
 
-function cek_kadaluarsa($pdo) {
+function cek_kadaluarsa($pdo)
+{
     $now = date('Y-m-d H:i:s');
     $stmt = $pdo->prepare("SELECT * FROM pemesanan WHERE status_pemesanan='Menunggu Pembayaran' AND batas_bayar < ?");
     $stmt->execute([$now]);
@@ -32,7 +42,8 @@ function cek_kadaluarsa($pdo) {
     }
 }
 
-function kirim_ke_spreadsheet($data) {
+function kirim_ke_spreadsheet($data)
+{
     require_once __DIR__ . '/vendor/autoload.php';
 
     $spreadsheetId = '1yu7uy4NmjvSlgIBl0a1a6oc-HWB3NJQVW6EDHmQf6Xc';
@@ -69,7 +80,8 @@ function kirim_ke_spreadsheet($data) {
     $service->spreadsheets_values->append($spreadsheetId, $range, $body, $params);
 }
 
-function update_spreadsheet_status($data) {
+function update_spreadsheet_status($data)
+{
     require_once __DIR__ . '/vendor/autoload.php';
 
     $spreadsheetId = '1yu7uy4NmjvSlgIBl0a1a6oc-HWB3NJQVW6EDHmQf6Xc';
@@ -98,7 +110,12 @@ function update_spreadsheet_status($data) {
                 $updateBody = new Google\Service\Sheets\ValueRange([
                     'values' => [[$data['status_pemesanan']]]
                 ]);
-                $service->spreadsheets_values->update($spreadsheetId, $updateRange, $updateBody, ['valueInputOption' => 'RAW']);
+                $service->spreadsheets_values->update(
+                    $spreadsheetId,
+                    $updateRange,
+                    $updateBody,
+                    ['valueInputOption' => 'RAW']
+                );
                 break;
             }
         }

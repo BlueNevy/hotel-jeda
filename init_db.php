@@ -81,13 +81,30 @@ if ($count == 0) {
     $stmt = $pdo->prepare("INSERT INTO kamar (nomor_kamar, lantai, tipe_kamar, harga, status, foto_url) VALUES (?, ?, ?, ?, 'Tersedia', ?)");
 
     for ($lt = 1; $lt <= 2; $lt++) {
-        for ($no = 1; $no <= 20; $no++) $stmt->execute([sprintf("%d%02d", $lt, $no), $lt, 'Deluxe Room', 1200000, $foto_deluxe]);
+        for ($no = 1; $no <= 20; $no++) {
+            $stmt->execute([sprintf("%d%02d", $lt, $no), $lt, 'Deluxe Room', 1200000, $foto_deluxe]);
+        }
     }
-    for ($no = 1; $no <= 20; $no++) $stmt->execute([sprintf("3%02d", $no), 3, 'Executive Room', 1800000, $foto_exec]);
-    for ($no = 1; $no <= 10; $no++) $stmt->execute([sprintf("4%02d", $no), 4, 'Corner Suite', 2500000, $foto_corner]);
-    for ($no = 11; $no <= 20; $no++) $stmt->execute([sprintf("4%02d", $no), 4, 'Tentrem Suite', 3500000, $foto_tentrem]);
-    for ($no = 1; $no <= 10; $no++) $stmt->execute([sprintf("5%02d", $no), 5, 'Grand Suite', 5000000, $foto_grand]);
-    for ($no = 11; $no <= 20; $no++) $stmt->execute([sprintf("5%02d", $no), 5, 'Presidential Suite', 8500000, $foto_pres]);
+
+    for ($no = 1; $no <= 20; $no++) {
+        $stmt->execute([sprintf("3%02d", $no), 3, 'Executive Room', 1800000, $foto_exec]);
+    }
+
+    for ($no = 1; $no <= 10; $no++) {
+        $stmt->execute([sprintf("4%02d", $no), 4, 'Corner Suite', 2500000, $foto_corner]);
+    }
+
+    for ($no = 11; $no <= 20; $no++) {
+        $stmt->execute([sprintf("4%02d", $no), 4, 'Tentrem Suite', 3500000, $foto_tentrem]);
+    }
+
+    for ($no = 1; $no <= 10; $no++) {
+        $stmt->execute([sprintf("5%02d", $no), 5, 'Grand Suite', 5000000, $foto_grand]);
+    }
+
+    for ($no = 11; $no <= 20; $no++) {
+        $stmt->execute([sprintf("5%02d", $no), 5, 'Presidential Suite', 8500000, $foto_pres]);
+    }
 
     $today = date('Y-m');
     $tgl_5 = $today . '-05';

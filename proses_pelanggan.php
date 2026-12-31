@@ -2,6 +2,7 @@
 require 'config.php';
 cek_login('pelanggan');
 cek_kadaluarsa($pdo);
+
 $aksi = $_GET['aksi'] ?? '';
 $user_id = $_SESSION['user_id'];
 $user = $pdo->query("SELECT * FROM users WHERE id=$user_id")->fetch();
@@ -16,14 +17,17 @@ if ($aksi === 'pesan') {
 
     if (empty($kamar_ids)) {
         $_SESSION['flash'] = ['type' => 'danger', 'msg' => 'Pilih minimal satu kamar!'];
-        header('Location: pelanggan.php?menu=pesan_kamar'); exit;
+        header('Location: pelanggan.php?menu=pesan_kamar');
+        exit;
     }
 
-    $d1 = new DateTime($check_in); $d2 = new DateTime($check_out);
+    $d1 = new DateTime($check_in);
+    $d2 = new DateTime($check_out);
     $malam = $d1->diff($d2)->days;
     if ($malam <= 0) {
         $_SESSION['flash'] = ['type' => 'danger', 'msg' => 'Tanggal tidak valid!'];
-        header('Location: pelanggan.php?menu=pesan_kamar'); exit;
+        header('Location: pelanggan.php?menu=pesan_kamar');
+        exit;
     }
 
     $total_semua = 0;
@@ -43,7 +47,8 @@ if ($aksi === 'pesan') {
 
     if (empty($kamar_valid)) {
         $_SESSION['flash'] = ['type' => 'danger', 'msg' => 'Semua kamar yang dipilih tidak tersedia!'];
-        header('Location: pelanggan.php?menu=pesan_kamar'); exit;
+        header('Location: pelanggan.php?menu=pesan_kamar');
+        exit;
     }
 
     $batas = date('Y-m-d H:i:s', strtotime('+1 hour'));
@@ -53,20 +58,43 @@ if ($aksi === 'pesan') {
 
     // Kunci semua kamar yang dipilih
     foreach ($kamar_valid as $k) {
-        $pdo->prepare("UPDATE kamar SET status='Menunggu' WHERE id=?")->execute([$k['id']]);
+        $pdo->prepare("UPDATE kamar SET status='Menunggu' WHERE id=?")
+            ->execute([$k['id']]);
     }
 
     // Insert pemesanan utama
     $pdo->prepare("INSERT INTO pemesanan (user_id, kamar_id, daftar_kamar, nama_pemesan, no_ktp, no_hp, check_in, check_out, jumlah_orang, jumlah_dewasa, jumlah_anak, metode_pembayaran, nomor_tagihan, total_bayar, batas_bayar, status_pemesanan)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Menunggu Pembayaran')")
-        ->execute([$user_id, $kamar_id_utama, $daftar_kamar_str, $user['nama'], $user['no_ktp'], $user['no_hp'], $check_in, $check_out, $dewasa+$anak, $dewasa, $anak, $metode, $nomor_tagihan, $total_semua, $batas]);
+        ->execute([
+            $user_id,
+            $kamar_id_utama,
+            $daftar_kamar_str,
+            $user['nama'],
+            $user['no_ktp'],
+            $user['no_hp'],
+            $check_in,
+            $check_out,
+            $dewasa+$anak,
+            $dewasa,
+            $anak,
+            $metode,
+            $nomor_tagihan,
+            $total_semua,
+            $batas
+        ]);
 
     $pemesanan_id = $pdo->lastInsertId();
 
     // Simpan rincian kamar
     foreach ($kamar_valid as $k) {
         $pdo->prepare("INSERT INTO pemesanan_detail (pemesanan_id, kamar_id, nomor_kamar, tipe_kamar, harga) VALUES (?, ?, ?, ?, ?)")
-            ->execute([$pemesanan_id, $k['id'], $k['nomor_kamar'], $k['tipe_kamar'], $k['harga']]);
+            ->execute([
+                $pemesanan_id,
+                $k['id'],
+                $k['nomor_kamar'],
+                $k['tipe_kamar'],
+                $k['harga']
+            ]);
     }
 
     // Kirim ke Spreadsheet (satu baris per kamar atau gabungan)
@@ -88,14 +116,17 @@ if ($aksi === 'pesan') {
     ]);
 
     $_SESSION['flash'] = ['type' => 'success', 'msg' => "Kamar ($daftar_kamar_str) dikunci! Total Rp " . number_format($total_semua) . " - Selesaikan pembayaran maks 1 jam."];
-    header('Location: pelanggan.php?menu=riwayat'); exit;
+    header('Location: pelanggan.php?menu=riwayat');
+    exit;
 }
 
 if ($aksi === 'bayar') {
     $id = $_GET['id'];
-    $pdo->prepare("UPDATE pemesanan SET sudah_bayar=1, status_pemesanan='Menunggu Konfirmasi' WHERE id=? AND user_id=?")->execute([$id, $user_id]);
+    $pdo->prepare("UPDATE pemesanan SET sudah_bayar=1, status_pemesanan='Menunggu Konfirmasi' WHERE id=? AND user_id=?")
+        ->execute([$id, $user_id]);
     $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Pembayaran berhasil dikirim! Menunggu konfirmasi Admin.'];
-    header('Location: pelanggan.php?menu=riwayat'); exit;
+    header('Location: pelanggan.php?menu=riwayat');
+    exit;
 }
 
 if ($aksi === 'batal') {
@@ -105,7 +136,8 @@ if ($aksi === 'batal') {
     $p = $stmt->fetch();
     if (!$p || $p['status_pemesanan'] !== 'ACC') {
         $_SESSION['flash'] = ['type' => 'danger', 'msg' => 'Pembatalan hanya dapat dilakukan setelah ACC Admin.'];
-        header('Location: pelanggan.php?menu=riwayat'); exit;
+        header('Location: pelanggan.php?menu=riwayat');
+        exit;
     }
     $rek_jenis = $_POST['rekening_jenis'];
     $rek_nama = $_POST['rekening_nama'];
@@ -122,14 +154,17 @@ if ($aksi === 'batal') {
     $kamar_ids = $details->fetchAll(PDO::FETCH_COLUMN);
     if (!empty($kamar_ids)) {
         foreach ($kamar_ids as $kid) {
-            $pdo->prepare("UPDATE kamar SET status='Tersedia' WHERE id=?")->execute([$kid]);
+            $pdo->prepare("UPDATE kamar SET status='Tersedia' WHERE id=?")
+                ->execute([$kid]);
         }
     } else {
         // Fallback jika data detail tidak ada
-        $pdo->prepare("UPDATE kamar SET status='Tersedia' WHERE id=?")->execute([$p['kamar_id']]);
+        $pdo->prepare("UPDATE kamar SET status='Tersedia' WHERE id=?")
+            ->execute([$p['kamar_id']]);
     }
 
     $_SESSION['flash'] = ['type' => 'success', 'msg' => "Pesanan dibatalkan. Dana dikembalikan 70% (Rp " . number_format($kembali) . ") ke $rek_nama $rek_nomor a/n $rek_pemilik."];
-    header('Location: pelanggan.php?menu=riwayat'); exit;
+    header('Location: pelanggan.php?menu=riwayat');
+    exit;
 }
 ?>
