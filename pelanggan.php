@@ -31,20 +31,15 @@ if ($active === 'riwayat') {
     $riwayat = $stmt->fetchAll();
 }
 
-$pesanan_batal = null;
-$dana_70 = 0;
-
+$pesanan_batal = null; $dana_70 = 0;
 if ($active === 'batal' && isset($_GET['id'])) {
     $stmt = $pdo->prepare("SELECT p.*, k.nomor_kamar, k.tipe_kamar FROM pemesanan p LEFT JOIN kamar k ON p.kamar_id = k.id WHERE p.id=? AND p.user_id=?");
     $stmt->execute([$_GET['id'], $user_id]);
     $pesanan_batal = $stmt->fetch();
-
     if (!$pesanan_batal || $pesanan_batal['status_pemesanan'] !== 'ACC') {
         $_SESSION['flash'] = ['type' => 'danger', 'msg' => 'Pembatalan hanya dapat dilakukan setelah pesanan terkonfirmasi (ACC) oleh Admin.'];
-        header('Location: pelanggan.php?menu=riwayat');
-        exit;
+        header('Location: pelanggan.php?menu=riwayat'); exit;
     }
-
     $dana_70 = (int)(($pesanan_batal['total_bayar'] ?? 0) * 0.7);
 }
 ?>
@@ -55,28 +50,82 @@ if ($active === 'batal' && isset($_GET['id'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hotel Jeda - Pelanggan</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/style.css">
+    <style>
+        :root { --sky-blue:#38bdf8; --sky-dark:#0284c7; --sky-light:#e0f2fe; --white:#fff; --text-dark:#1e293b; --text-muted:#64748b; --border-color:#bae6fd; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; }
+        body { background:#f0f9ff; color:var(--text-dark); overflow-x:hidden; }
+        .sidebar { width:250px; background:linear-gradient(180deg,#0284c7 0%,#38bdf8 100%); color:#fff; display:flex; flex-direction:column; padding:20px 0; position:fixed; height:100vh; left:0; top:0; z-index:2000; transition:transform .3s ease; }
+        .sidebar h2 { text-align:center; margin-bottom:25px; font-size:22px; }
+        .sidebar a { color:#fff; text-decoration:none; padding:14px 25px; display:block; font-size:15px; border-left:4px solid transparent; }
+        .sidebar a:hover, .sidebar a.active { background:rgba(255,255,255,.2); border-left:4px solid #fff; font-weight:bold; }
+        .sidebar .logout-btn { margin-top:auto; background:#fff; color:var(--sky-dark); text-align:center; border-radius:8px; margin:20px; padding:12px; font-weight:bold; }
+        .main-content { margin-left:250px; padding:30px; width:calc(100% - 250px); }
+        .menu-toggle { display:none; position:fixed; top:12px; left:12px; z-index:2100; background:#0284c7; color:#fff; border:none; padding:10px 14px; font-size:20px; border-radius:8px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+        .sidebar-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.45); z-index:1500; }
+        .card { background:#fff; padding:25px; border-radius:12px; margin-bottom:25px; box-shadow:0 4px 12px rgba(2,132,199,.08); border:1px solid var(--sky-light); }
+        .section-title { font-size:22px; margin-bottom:20px; border-bottom:2px solid var(--sky-light); padding-bottom:10px; color:var(--sky-dark); }
+        .filter-box { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:#f0f9ff; padding:12px 16px; border-radius:10px; border:1px solid #bae6fd; margin-bottom:20px; }
+        .filter-box label { font-weight:bold; color:#0284c7; font-size:15px; }
+        .filter-box select { padding:10px 18px; font-size:15px; border-radius:8px; border:2px solid #38bdf8; background:#fff; min-width:220px; font-weight:bold; color:#0f172a; cursor:pointer; }
+        .kamar-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:18px; }
+        .kamar-card { border:1px solid var(--border-color); padding:15px; border-radius:10px; background:#fff; display:flex; flex-direction:column; }
+        .kamar-card img { width:100%; height:150px; object-fit:cover; border-radius:8px; margin-bottom:12px; }
+        .kamar-card h4 { font-size:16px; color:var(--sky-dark); margin-bottom:5px; }
+        .kamar-card p { font-size:13px; color:var(--text-muted); margin-bottom:5px; }
+        .check-kamar { display:flex; align-items:center; gap:8px; background:#e0f2fe; padding:8px 12px; border-radius:8px; margin-bottom:10px; font-weight:bold; color:#0369a1; }
+        .check-kamar input[type="checkbox"] { width:18px; height:18px; cursor:pointer; }
+        .ringkasan-pilih { background:#e0f2fe; border:1px solid #7dd3fc; padding:15px; border-radius:8px; margin-top:15px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+        .ringkasan-pilih h3 { color:#0284c7; font-size:20px; }
+        .btn-primary { background:var(--sky-dark); color:#fff; border:none; padding:12px 20px; border-radius:8px; cursor:pointer; font-weight:bold; text-decoration:none; display:inline-block; }
+        .btn-pay { background:#22c55e; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:bold; }
+        .btn-cancel { background:#ef4444; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:bold; text-decoration:none; display:inline-block; }
+        .table { width:100%; border-collapse:collapse; }
+        .table th, .table td { border:1px solid var(--sky-light); padding:12px; text-align:left; font-size:14px; }
+        .table th { background:var(--sky-light); color:var(--sky-dark); }
+        .status-badge { padding:4px 8px; border-radius:5px; font-size:12px; font-weight:bold; }
+        .status-wait { background:#fef08a; color:#854d0e; }
+        .status-acc { background:#dcfce7; color:#166534; }
+        .status-reject { background:#fee2e2; color:#991b1b; }
+        .payment-box { background:#f0f9ff; border:2px dashed #38bdf8; padding:15px; border-radius:8px; margin-top:10px; text-align:center; }
+        .payment-box h5 { color:#0284c7; margin-bottom:8px; }
+        .payment-box .code { font-size:20px; font-weight:bold; color:#0369a1; letter-spacing:2px; }
+        .qris-mock { width:150px; height:150px; margin:10px auto; background:#fff; border:2px solid #000; display:flex; justify-content:center; align-items:center; font-size:12px; font-weight:bold; color:#333; }
+        .timer-box { background:#fef08a; color:#854d0e; padding:5px 10px; border-radius:5px; display:inline-block; font-weight:bold; font-size:13px; margin-top:5px; }
+        @media screen and (max-width:768px) {
+            .menu-toggle { display:block !important; }
+            .sidebar { transform:translateX(-100%) !important; width:260px !important; }
+            .sidebar.open { transform:translateX(0) !important; }
+            .sidebar-overlay.open { display:block !important; }
+            .main-content { margin-left:0 !important; width:100% !important; max-width:100vw !important; padding:70px 12px 20px 12px !important; }
+            .kamar-grid { grid-template-columns:1fr !important; }
+            .table { display:block !important; overflow-x:auto !important; white-space:nowrap !important; }
+            .filter-box { flex-direction:column !important; align-items:stretch !important; }
+            .filter-box select { width:100% !important; }
+            .ringkasan-pilih { flex-direction:column !important; align-items:stretch !important; }
+            .ringkasan-pilih select, .ringkasan-pilih button { width:100% !important; margin-bottom:8px !important; }
+            .card { padding:15px !important; }
+            .section-title { font-size:18px !important; }
+        }
+    </style>
 </head>
 <body>
-<button type="button" class="menu-toggle" onclick="toggleMenu()" aria-label="Buka menu">☰</button>
+<button class="menu-toggle" onclick="toggleMenu()">☰</button>
 <div class="sidebar-overlay" id="overlay" onclick="toggleMenu()"></div>
-<aside class="sidebar" id="sidebar">
+<div class="sidebar" id="sidebar">
     <h2>Hotel Jeda</h2>
     <a href="pelanggan.php?menu=home" class="<?= $active=='home'?'active':'' ?>">Halaman Utama</a>
     <a href="pelanggan.php?menu=pesan_kamar" class="<?= $active=='pesan_kamar'?'active':'' ?>">Pesan Kamar</a>
     <a href="pelanggan.php?menu=riwayat" class="<?= $active=='riwayat'||$active=='batal'?'active':'' ?>">Riwayat</a>
     <a href="logout.php" class="logout-btn">Logout</a>
-</aside>
-<main class="main-content">
+</div>
+<div class="main-content">
     <?php if (isset($_SESSION['flash'])): ?>
-        <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type'], ENT_QUOTES, 'UTF-8') ?>">
-            <?= htmlspecialchars($_SESSION['flash']['msg'], ENT_QUOTES, 'UTF-8') ?>
-        </div>
+        <div class="alert alert-<?= $_SESSION['flash']['type'] ?>"><?= $_SESSION['flash']['msg'] ?></div>
         <?php unset($_SESSION['flash']); ?>
     <?php endif; ?>
 
     <?php if ($active === 'home'): ?>
-        <div class="card welcome-card">
+        <div class="card" style="background:linear-gradient(135deg,#38bdf8,#0284c7);color:white;">
             <h1>Selamat Datang di Hotel Jeda, <?= htmlspecialchars($_SESSION['nama']) ?>!</h1>
             <p>"Jeda" bermakna waktu untuk berhenti sejenak dari hiruk-pikuk kesibukan, menikmati ketenangan, dan memulihkan energi dengan pelayanan istimewa khas Yogyakarta.</p>
         </div>
@@ -87,26 +136,20 @@ if ($active === 'batal' && isset($_GET['id'])) {
         </div>
         <div class="card">
             <h2 class="section-title">Lokasi Hotel Jeda</h2>
-            <iframe class="hotel-map" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3953.256885393698!2d110.372838314776!3d-7.783389994409!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7a5796a6c5d1f1%3A0x6b6f6e6f6f6f6f6f!2sHotel%20Tentrem%20Yogyakarta!5e0!3m2!1sid!2sid!4v1700000000000" allowfullscreen="" loading="lazy"></iframe>
-            <p class="hotel-address">Jl. Gowongan Kidul No.11, Gowongan, Jetis, Kota Yogyakarta</p>
-            <a href="pelanggan.php?menu=pesan_kamar" class="btn-primary booking-link">Pesan Kamar Sekarang</a>
+            <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3953.256885393698!2d110.372838314776!3d-7.783389994409!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7a5796a6c5d1f1%3A0x6b6f6e6f6f6f6f6f!2sHotel%20Tentrem%20Yogyakarta!5e0!3m2!1sid!2sid!4v1700000000000" width="100%" height="300" style="border:0;border-radius:10px;" allowfullscreen="" loading="lazy"></iframe>
+            <p style="margin-top:10px;">Jl. Gowongan Kidul No.11, Gowongan, Jetis, Kota Yogyakarta</p>
+            <a href="pelanggan.php?menu=pesan_kamar" class="btn-primary" style="margin-top:15px;">Pesan Kamar Sekarang</a>
         </div>
 
     <?php elseif ($active === 'pesan_kamar'): ?>
         <div class="card">
             <h2 class="section-title">Pesan Kamar - Langkah 1: Pilih Tanggal & Jumlah Tamu</h2>
             <form method="POST">
-                <div class="booking-grid">
-                    <div class="booking-field"><label for="check_in">Check-in</label><input type="date" id="check_in" name="check_in" required></div>
-                    <div class="booking-field"><label for="check_out">Check-out</label><input type="date" id="check_out" name="check_out" required></div>
-                    <div class="booking-field">
-                        <label for="dewasa">Dewasa</label>
-                        <select id="dewasa" name="dewasa" required><option value="1">1</option><option value="2">2</option></select>
-                    </div>
-                    <div class="booking-field">
-                        <label for="anak">Anak</label>
-                        <select id="anak" name="anak" required><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>
-                    </div>
+                <div style="display:flex;gap:15px;flex-wrap:wrap;margin-bottom:15px;">
+                    <div style="flex:1;min-width:150px;"><label>Check-in</label><input type="date" name="check_in" required style="width:100%;padding:10px;"></div>
+                    <div style="flex:1;min-width:150px;"><label>Check-out</label><input type="date" name="check_out" required style="width:100%;padding:10px;"></div>
+                    <div style="flex:1;min-width:150px;"><label>Dewasa</label><select name="dewasa" required style="width:100%;padding:10px;"><option value="1">1</option><option value="2">2</option></select></div>
+                    <div style="flex:1;min-width:150px;"><label>Anak</label><select name="anak" required style="width:100%;padding:10px;"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div>
                 </div>
                 <button type="submit" class="btn-primary">Cari Kamar Tersedia</button>
             </form>
@@ -114,10 +157,9 @@ if ($active === 'batal' && isset($_GET['id'])) {
 
         <?php if ($kamar_tersedia !== null): ?>
         <div class="card">
-            <h2 class="section-title">Langkah 2: Pilih Kamar (Bisa Lebih dari 1) & Metode Pembayaran</h2>
+            <h2 class="section-title">Langkah 2: Pilih Kamar & Metode Pembayaran</h2>
             <p>Tanggal: <strong><?= $check_in ?> s/d <?= $check_out ?></strong> | Tamu: <strong><?= $dewasa ?> Dewasa, <?= $anak ?> Anak</strong></p>
-            <p class="booking-notice">*Batas pembayaran dan konfirmasi dari pihak hotel maks 1 jam setelah pemesanan.</p>
-
+            <p style="color:#e74c3c;font-weight:bold;">*Batas pembayaran dan konfirmasi dari pihak hotel maks 1 jam setelah pemesanan.</p>
             <div class="filter-box">
                 <label for="filterTipe">Filter Tipe Kamar:</label>
                 <select id="filterTipe" onchange="filterTipeKamar()">
@@ -130,20 +172,16 @@ if ($active === 'batal' && isset($_GET['id'])) {
                     <option value="Presidential Suite">Presidential Suite</option>
                 </select>
             </div>
-
             <form method="POST" action="proses_pelanggan.php?aksi=pesan" id="formPesan">
                 <input type="hidden" name="check_in" id="hidden_check_in" value="<?= $check_in ?>">
                 <input type="hidden" name="check_out" id="hidden_check_out" value="<?= $check_out ?>">
                 <input type="hidden" name="dewasa" value="<?= $dewasa ?>">
                 <input type="hidden" name="anak" value="<?= $anak ?>">
-
                 <div class="kamar-grid" id="kamarContainer">
                     <?php foreach ($kamar_tersedia as $k): ?>
                     <div class="kamar-card kamar-item" data-tipe="<?= $k['tipe_kamar'] ?>">
                         <label class="check-kamar">
-                            <input type="checkbox" name="kamar_ids[]" value="<?= $k['id'] ?>"
-                                   data-harga="<?= (int)$k['harga'] ?>"
-                                   onchange="hitungTotal()">
+                            <input type="checkbox" name="kamar_ids[]" value="<?= $k['id'] ?>" data-harga="<?= (int)$k['harga'] ?>" onchange="hitungTotal()">
                             Pilih Kamar Ini
                         </label>
                         <img src="<?= $k['foto_url'] ?>">
@@ -152,22 +190,16 @@ if ($active === 'batal' && isset($_GET['id'])) {
                     </div>
                     <?php endforeach; ?>
                 </div>
-
                 <div class="ringkasan-pilih">
                     <div>
                         <h3 id="labelTotal">Total: Rp 0</h3>
                         <small id="labelJumlahKamar">0 kamar dipilih</small>
                     </div>
                     <div>
-                        <select name="metode" class="payment-select" required>
+                        <select name="metode" required style="padding:10px 14px;border-radius:6px;border:1px solid #38bdf8;margin-right:10px;">
                             <option value="">-- Pilih Metode Pembayaran --</option>
-                            <option value="QRIS">QRIS</option>
-                            <option value="GoPay">GoPay</option>
-                            <option value="DANA">DANA</option>
-                            <option value="OVO">OVO</option>
-                            <option value="Bank BNI">Bank BNI</option>
-                            <option value="Bank Mandiri">Bank Mandiri</option>
-                            <option value="Bank BRI">Bank BRI</option>
+                            <option value="QRIS">QRIS</option><option value="GoPay">GoPay</option><option value="DANA">DANA</option><option value="OVO">OVO</option>
+                            <option value="Bank BNI">Bank BNI</option><option value="Bank Mandiri">Bank Mandiri</option><option value="Bank BRI">Bank BRI</option>
                         </select>
                         <button type="submit" class="btn-primary">Pesan & Bayar Semua Kamar</button>
                     </div>
@@ -179,7 +211,7 @@ if ($active === 'batal' && isset($_GET['id'])) {
     <?php elseif ($active === 'riwayat'): ?>
         <div class="card">
             <h2 class="section-title">Riwayat Pemesanan</h2>
-            <div class="table-responsive">
+            <div style="overflow-x:auto;">
             <table class="table">
                 <thead><tr><th>Kamar</th><th>Tanggal</th><th>Tamu</th><th>Total</th><th>Metode</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
@@ -196,11 +228,14 @@ if ($active === 'batal' && isset($_GET['id'])) {
                             <div class="timer-box" data-batas="<?= $r['batas_bayar'] ?>">Menghitung waktu...</div>
                             <div class="payment-box">
                                 <?php if ($r['metode_pembayaran'] === 'QRIS'): ?>
-                                    <h5>Scan QRIS:</h5><div class="qris-mock">[ QRIS SIMULASI ]</div>
+                                    <h5>Scan QRIS Berikut:</h5>
+                                    <img src="QRIS.jpeg" alt="QRIS Hotel Jeda" style="width: 240px; max-width: 100%; display: block; margin: 8px auto; border-radius: 10px; border: 2px solid #38bdf8; padding: 4px; background: #fff;">
+                                    <p style="font-size:12px; margin-top:5px;">Total: Rp <?= number_format($r['total_bayar'] ?? 0) ?></p>
                                 <?php elseif (in_array($r['metode_pembayaran'], ['GoPay','DANA','OVO'])): ?>
                                     <h5>Kirim ke <?= $r['metode_pembayaran'] ?>:</h5><div class="code">0812-3456-7890</div>
                                 <?php else: ?>
                                     <h5>Nomor Tagihan:</h5><div class="code"><?= $r['nomor_tagihan'] ?></div>
+                                    <p style="font-size:12px; margin-top:5px;">Total: Rp <?= number_format($r['total_bayar'] ?? 0) ?></p>
                                 <?php endif; ?>
                             </div>
                         <?php elseif ($r['status_pemesanan'] === 'Menunggu Konfirmasi'): ?>
@@ -230,7 +265,7 @@ if ($active === 'batal' && isset($_GET['id'])) {
                 </tbody>
             </table>
             </div>
-            <p class="history-note">*Pembatalan setelah pembayaran akan dikenakan potongan 30% (dana kembali 70%).</p>
+            <p style="margin-top:10px;font-size:13px;color:#64748b;">*Pembatalan setelah pembayaran akan dikenakan potongan 30% (dana kembali 70%).</p>
         </div>
 
     <?php elseif ($active === 'batal' && $pesanan_batal): ?>
@@ -238,28 +273,26 @@ if ($active === 'batal' && isset($_GET['id'])) {
             <h2 class="section-title">Formulir Pembatalan & Pengembalian Dana</h2>
             <p>Kamar: <strong><?= $pesanan_batal['daftar_kamar'] ?: $pesanan_batal['nomor_kamar'] ?></strong><br>
                Total Bayar: <strong>Rp <?= number_format($pesanan_batal['total_bayar'] ?? 0) ?></strong><br>
-               Dana Kembali (70%): <strong class="refund-amount">Rp <?= number_format($dana_70) ?></strong></p>
+               Dana Kembali (70%): <strong style="color:#16a34a;">Rp <?= number_format($dana_70) ?></strong></p>
             <form method="POST" action="proses_pelanggan.php?aksi=batal&id=<?= $pesanan_batal['id'] ?>">
                 <label>Jenis Pengembalian</label>
-                <select name="rekening_jenis" id="rekening_jenis" class="refund-field" onchange="updatePilihanRekening()" required>
+                <select name="rekening_jenis" id="rekening_jenis" onchange="updatePilihanRekening()" required style="width:100%;padding:10px;margin-bottom:10px;">
                     <option value="">-- Pilih --</option><option value="Bank">Bank</option><option value="E-Wallet">E-Wallet</option>
                 </select>
                 <label>Nama Bank / E-Wallet</label>
-                <select name="rekening_nama" id="rekening_nama" class="refund-field" required>
+                <select name="rekening_nama" id="rekening_nama" required style="width:100%;padding:10px;margin-bottom:10px;">
                     <option value="">-- Pilih Jenis Dulu --</option>
                 </select>
                 <label>Nomor Rekening / E-Wallet</label>
-                <input type="text" name="rekening_nomor" class="refund-field" required>
+                <input type="text" name="rekening_nomor" required style="width:100%;padding:10px;margin-bottom:10px;">
                 <label>Nama Pemilik Rekening</label>
-                <input type="text" name="rekening_pemilik" class="refund-field" required>
+                <input type="text" name="rekening_pemilik" required style="width:100%;padding:10px;margin-bottom:10px;">
                 <button type="submit" class="btn-cancel">Konfirmasi Pembatalan</button>
                 <a href="pelanggan.php?menu=riwayat" class="btn-primary">Kembali</a>
             </form>
         </div>
     <?php endif; ?>
-</main>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</div>
 <script>
 function toggleMenu() {
     document.getElementById('sidebar').classList.toggle('open');
@@ -283,8 +316,7 @@ function hitungTotal() {
     let total = 0;
     let jumlahKamar = 0;
     document.querySelectorAll('input[name="kamar_ids[]"]:checked').forEach(cb => {
-        const hargaRaw = cb.getAttribute('data-harga');
-        const harga = parseInt(hargaRaw, 10);
+        const harga = parseInt(cb.getAttribute('data-harga'), 10);
         if (!isNaN(harga)) {
             total += harga * malam;
             jumlahKamar++;

@@ -16,7 +16,6 @@ foreach ($pemesanan_acc as $p) {
     $start = new DateTime($p['check_in']);
     $end = new DateTime($p['check_out']);
     $end->modify('+1 day');
-
     foreach (new DatePeriod($start, new DateInterval('P1D'), $end) as $dt) {
         $kalender_data[$dt->format('Y-m-d')][] = $p['nama_pemesan'];
     }
@@ -48,26 +47,83 @@ for ($lt = 1; $lt <= 5; $lt++) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard - Hotel Jeda</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/style.css">
+    <style>
+        :root { --sky-blue:#38bdf8; --sky-dark:#0284c7; --sky-light:#e0f2fe; --white:#fff; --text-dark:#1e293b; --text-muted:#64748b; --border-color:#bae6fd; }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; }
+        body { background:#f0f9ff; color:var(--text-dark); overflow-x:hidden; }
+        .sidebar { width:250px; background:linear-gradient(180deg,#0284c7 0%,#38bdf8 100%); color:#fff; display:flex; flex-direction:column; padding:20px 0; position:fixed; height:100vh; left:0; top:0; z-index:2000; transition:transform .3s ease; }
+        .sidebar h2 { text-align:center; margin-bottom:25px; font-size:22px; }
+        .sidebar a { color:#fff; text-decoration:none; padding:14px 25px; display:block; font-size:15px; border-left:4px solid transparent; }
+        .sidebar a:hover, .sidebar a.active { background:rgba(255,255,255,.2); border-left:4px solid #fff; font-weight:bold; }
+        .sidebar .logout-btn { margin-top:auto; background:#fff; color:var(--sky-dark); text-align:center; border-radius:8px; margin:20px; padding:12px; font-weight:bold; }
+        .main-content { margin-left:250px; padding:30px; width:calc(100% - 250px); }
+        .menu-toggle { display:none; position:fixed; top:12px; left:12px; z-index:2100; background:#0284c7; color:#fff; border:none; padding:10px 14px; font-size:20px; border-radius:8px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+        .sidebar-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.45); z-index:1500; }
+        .card { background:#fff; padding:25px; border-radius:12px; margin-bottom:25px; box-shadow:0 4px 12px rgba(2,132,199,.08); border:1px solid var(--sky-light); }
+        .section-title { font-size:22px; margin-bottom:20px; border-bottom:2px solid var(--sky-light); padding-bottom:10px; color:var(--sky-dark); }
+        .summary-boxes { display:flex; gap:20px; margin-bottom:25px; }
+        .box { flex:1; background:var(--sky-light); padding:20px; text-align:center; border-radius:10px; border:1px solid var(--border-color); }
+        .box h3 { font-size:32px; color:var(--sky-dark); }
+        .calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:15px; }
+        .cal-day { padding:15px 5px; text-align:center; border-radius:6px; font-weight:bold; color:#fff; background:#22c55e; }
+        .cal-day.merah { background:#ef4444; }
+        .cal-header { font-weight:bold; text-align:center; padding:10px; background:var(--sky-light); color:var(--sky-dark); border-radius:6px; }
+        .calendar-nav { display:flex; align-items:center; gap:15px; margin-bottom:10px; flex-wrap:wrap; }
+        .calendar-nav select { padding:8px 14px; font-size:15px; border-radius:8px; border:2px solid #38bdf8; font-weight:bold; background:#fff; color:#0f172a; }
+        .calendar-nav label { font-weight:bold; color:#0284c7; }
+        .filter-lantai { margin-bottom:20px; }
+        .filter-lantai select { padding:8px 15px; border-radius:8px; border:1px solid var(--sky-blue); }
+        .kamar-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:18px; }
+        .kamar-card { border:1px solid var(--border-color); padding:15px; border-radius:10px; background:#fff; display:flex; flex-direction:column; }
+        .kamar-card img { width:100%; height:150px; object-fit:cover; border-radius:8px; margin-bottom:12px; }
+        .kamar-card h4 { font-size:16px; color:var(--sky-dark); margin-bottom:5px; }
+        .kamar-card p { font-size:13px; color:var(--text-muted); margin-bottom:5px; }
+        .kamar-card form { margin-top:auto; display:flex; gap:6px; padding-top:10px; }
+        .kamar-card select, .kamar-card button { padding:6px; font-size:13px; border-radius:6px; }
+        .kamar-card button { background:var(--sky-dark); color:#fff; border:none; cursor:pointer; }
+        .table { width:100%; border-collapse:collapse; }
+        .table th, .table td { border:1px solid var(--sky-light); padding:12px; text-align:left; font-size:14px; }
+        .table th { background:var(--sky-light); color:var(--sky-dark); }
+        .btn-acc { background:#22c55e; color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; }
+        .badge-tersedia { color:#16a34a; font-weight:bold; }
+        .badge-terisi { color:#dc2626; font-weight:bold; }
+        .refund-info { margin-top:6px; padding:8px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:6px; font-size:12px; color:#0c4a6e; line-height:1.5; }
+        .filter-tanggal-box { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#e0f2fe; padding:12px 15px; border-radius:8px; margin-bottom:20px; }
+        .filter-tanggal-box input[type="date"] { padding:7px 10px; border:1px solid #38bdf8; border-radius:6px; }
+        .filter-tanggal-box button { background:#0284c7; color:#fff; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-weight:bold; }
+        @media screen and (max-width:768px) {
+            .menu-toggle { display:block !important; }
+            .sidebar { transform:translateX(-100%) !important; width:260px !important; }
+            .sidebar.open { transform:translateX(0) !important; }
+            .sidebar-overlay.open { display:block !important; }
+            .main-content { margin-left:0 !important; width:100% !important; max-width:100vw !important; padding:70px 12px 20px 12px !important; }
+            .summary-boxes { flex-direction:column !important; gap:10px !important; }
+            .kamar-grid { grid-template-columns:1fr !important; }
+            .table { display:block !important; overflow-x:auto !important; white-space:nowrap !important; }
+            .calendar-grid { gap:3px !important; }
+            .cal-day { padding:8px 2px !important; font-size:12px !important; }
+            .cal-header { padding:6px !important; font-size:11px !important; }
+            .card { padding:15px !important; }
+            .section-title { font-size:18px !important; }
+        }
+    </style>
 </head>
 <body>
-    <button type="button" class="menu-toggle" onclick="toggleMenu()" aria-label="Buka menu">☰</button>
-    <div class="sidebar-overlay" id="overlay" onclick="toggleMenu()"></div>
-    <aside class="sidebar" id="sidebar">
-        <h2>Hotel Jeda</h2>
-        <a href="#dashboard" onclick="bukaMenu('dashboard')" id="nav-dashboard" class="active">Dashboard</a>
-        <a href="#kamar" onclick="bukaMenu('kamar')" id="nav-kamar">Kamar</a>
-        <a href="#laporan" onclick="bukaMenu('laporan')" id="nav-laporan">Laporan Pemesanan</a>
-        <a href="#konfirmasi" onclick="bukaMenu('konfirmasi')" id="nav-konfirmasi">Konfirmasi</a>
-        <a href="logout.php" class="logout-btn">Logout</a>
-    </aside>
-    <main class="main-content">
-        <?php if (isset($_SESSION['flash'])): ?>
-            <div class="alert alert-<?= htmlspecialchars($_SESSION['flash']['type'], ENT_QUOTES, 'UTF-8') ?>">
-                <?= htmlspecialchars($_SESSION['flash']['msg'], ENT_QUOTES, 'UTF-8') ?>
-            </div>
-            <?php unset($_SESSION['flash']); ?>
-        <?php endif; ?>
+<button class="menu-toggle" onclick="toggleMenu()">☰</button>
+<div class="sidebar-overlay" id="overlay" onclick="toggleMenu()"></div>
+<div class="sidebar" id="sidebar">
+    <h2>Hotel Jeda</h2>
+    <a href="javascript:void(0)" onclick="bukaMenu('dashboard'); return false;" id="nav-dashboard" class="active">Dashboard</a>
+    <a href="javascript:void(0)" onclick="bukaMenu('kamar'); return false;" id="nav-kamar">Kamar</a>
+    <a href="javascript:void(0)" onclick="bukaMenu('laporan'); return false;" id="nav-laporan">Laporan Pemesanan</a>
+    <a href="javascript:void(0)" onclick="bukaMenu('konfirmasi'); return false;" id="nav-konfirmasi">Konfirmasi</a>
+    <a href="logout.php" class="logout-btn">Logout</a>
+</div>
+<div class="main-content">
+    <?php if (isset($_SESSION['flash'])): ?>
+        <div class="alert alert-<?= $_SESSION['flash']['type'] ?>"><?= $_SESSION['flash']['msg'] ?></div>
+        <?php unset($_SESSION['flash']); ?>
+    <?php endif; ?>
 
     <div id="section-dashboard" class="card">
         <h2 class="section-title">Dashboard</h2>
@@ -88,7 +144,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <label for="pilihTahun">Tahun:</label>
             <select id="pilihTahun" onchange="pilihBulanTahun()"></select>
         </div>
-        <p class="calendar-legend">*Merah = Terisi, Hijau = Kosong</p>
+        <p style="font-size:13px;color:#64748b;margin-bottom:10px;">*Merah = Terisi, Hijau = Kosong</p>
         <div class="calendar-grid" id="calendar" data-kalender='<?= json_encode($kalender_data) ?>'></div>
     </div>
 
@@ -98,7 +154,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <label for="tanggal">Filter Tanggal Ketersediaan:</label>
             <input type="date" id="tanggal" name="tanggal" value="<?= $filter_tgl ?>">
             <button type="submit">Tampilkan</button>
-            <span class="filter-date-info">Menampilkan status kamar pada tanggal: <strong><?= htmlspecialchars($filter_tgl) ?></strong></span>
+            <span style="font-size:13px;color:#475569;">Menampilkan status kamar pada tanggal: <strong><?= $filter_tgl ?></strong></span>
         </form>
         <div class="filter-lantai">
             <label>Pilih Lantai:</label>
@@ -115,7 +171,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
             <div class="kamar-grid">
                 <?php foreach ($kamars as $k): ?>
                 <div class="kamar-card">
-                    <img src="<?= htmlspecialchars($k['foto_url']) ?>" alt="Kamar <?= htmlspecialchars($k['nomor_kamar']) ?>">
+                    <img src="<?= htmlspecialchars($k['foto_url']) ?>" alt="Kamar">
                     <h4>Kamar <?= $k['nomor_kamar'] ?></h4>
                     <p><strong><?= $k['tipe_kamar'] ?></strong></p>
                     <p>Rp <?= number_format($k['harga']) ?>/malam</p>
@@ -143,7 +199,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
 
     <div id="section-laporan" class="card" style="display:none;">
         <h2 class="section-title">Laporan Pemesanan</h2>
-        <div class="table-responsive">
+        <div style="overflow-x:auto;">
         <table class="table">
             <thead>
                 <tr><th>Nama</th><th>No KTP</th><th>No HP</th><th>Kamar</th><th>Check In</th><th>Check Out</th><th>Jml Orang</th><th>Total</th><th>Metode</th><th>Status</th></tr>
@@ -186,7 +242,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
 
     <div id="section-konfirmasi" class="card" style="display:none;">
         <h2 class="section-title">Konfirmasi Pemesanan (Menunggu ACC)</h2>
-        <div class="table-responsive">
+        <div style="overflow-x:auto;">
         <table class="table">
             <thead><tr><th>Nama Pemesan</th><th>Kamar</th><th>Tanggal</th><th>Total</th><th>Metode</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -198,12 +254,12 @@ for ($lt = 1; $lt <= 5; $lt++) {
                     <td>Rp <?= number_format($k['total_bayar'] ?? 0) ?></td>
                     <td><?= $k['metode_pembayaran'] ?></td>
                     <td>Menunggu Konfirmasi</td>
-                    <td class="action-cell">
+                    <td style="display:flex;gap:5px;">
                         <form method="POST" action="proses_admin.php?aksi=acc&id=<?= $k['id'] ?>">
                             <button type="submit" class="btn-acc">ACC</button>
                         </form>
                         <form method="POST" action="proses_admin.php?aksi=tolak&id=<?= $k['id'] ?>">
-                            <button type="submit" class="btn-reject">Tolak</button>
+                            <button type="submit" style="background:#ef4444;color:white;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">Tolak</button>
                         </form>
                     </td>
                 </tr>
@@ -212,9 +268,7 @@ for ($lt = 1; $lt <= 5; $lt++) {
         </table>
         </div>
     </div>
-</main>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</div>
 <script>
 function toggleMenu() {
     document.getElementById('sidebar').classList.toggle('open');
@@ -237,17 +291,14 @@ function tampilkanLantai() {
     document.querySelectorAll('.lantai-group').forEach(el => el.style.display = 'none');
     document.getElementById('lt-' + lantai).style.display = 'block';
 }
-
 const calendarEl = document.getElementById('calendar');
 const kalenderData = JSON.parse(calendarEl.getAttribute('data-kalender'));
 const pilihBulan = document.getElementById('pilihBulan');
 const pilihTahun = document.getElementById('pilihTahun');
 const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
-
 let currentDate = new Date();
 let currentYear = currentDate.getFullYear();
 let currentMonth = currentDate.getMonth();
-
 for (let y = currentYear - 2; y <= currentYear + 5; y++) {
     const opt = document.createElement('option');
     opt.value = y;
@@ -256,7 +307,6 @@ for (let y = currentYear - 2; y <= currentYear + 5; y++) {
     pilihTahun.appendChild(opt);
 }
 pilihBulan.value = currentMonth;
-
 function pilihBulanTahun() {
     currentMonth = parseInt(pilihBulan.value);
     currentYear = parseInt(pilihTahun.value);
@@ -286,6 +336,7 @@ function renderKalender() {
     }
 }
 renderKalender();
+bukaMenu('dashboard');
 const urlParams = new URLSearchParams(window.location.search);
 if (urlParams.has('tanggal')) bukaMenu('kamar');
 </script>
