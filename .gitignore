@@ -3,4 +3,4 @@ hotel.db-journal
 hotel.db-wal
 hotel.db-shm
 credentials.json
-vendor/
+vendor/vendor.zip
