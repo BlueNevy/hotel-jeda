@@ -51,7 +51,9 @@ for ($lt = 1; $lt <= 5; $lt++) {
     <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-    <aside class="sidebar">
+    <button type="button" class="menu-toggle" onclick="toggleMenu()" aria-label="Buka menu">☰</button>
+    <div class="sidebar-overlay" id="overlay" onclick="toggleMenu()"></div>
+    <aside class="sidebar" id="sidebar">
         <h2>Hotel Jeda</h2>
         <a href="#dashboard" onclick="bukaMenu('dashboard')" id="nav-dashboard" class="active">Dashboard</a>
         <a href="#kamar" onclick="bukaMenu('kamar')" id="nav-kamar">Kamar</a>
@@ -214,6 +216,10 @@ for ($lt = 1; $lt <= 5; $lt++) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+function toggleMenu() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('overlay').classList.toggle('open');
+}
 function bukaMenu(menu) {
     ['dashboard','kamar','laporan','konfirmasi'].forEach(m => {
         document.getElementById('section-' + m).style.display = 'none';
@@ -221,6 +227,10 @@ function bukaMenu(menu) {
     });
     document.getElementById('section-' + menu).style.display = 'block';
     document.getElementById('nav-' + menu).classList.add('active');
+    if (window.innerWidth <= 768) {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('overlay').classList.remove('open');
+    }
 }
 function tampilkanLantai() {
     var lantai = document.getElementById('pilihLantai').value;
